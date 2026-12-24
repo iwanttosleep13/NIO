@@ -124,14 +124,11 @@ public final class NioFileCopier {
         final CompletionHandler<Integer, Void> writeHandler =
                 new CompletionHandler<>() {
 
-                    public void completed(Integer
-
-
-, Void attachment) {
+                    public void completed(Integer count, Void attachment) {
                         writePosition += count;
 
                         if (buffer.hasRemaining()) {
-                            writeNext(); // Учитываем частичную запись буфера.
+                            writeNext(); // учитываем частичную запись буфера.
                         } else {
                             buffer.clear();
                             readNext();
@@ -159,8 +156,8 @@ public final class NioFileCopier {
             }
         }
 
-        // На один буфер приходится ровно одна незавершённая операция.
-        // Результат готов только после закрытия каналов и переноса файла.
+        // на один буфер приходится ровно одна незавершённая операция.
+        // результат готов только после закрытия каналов и переноса файла.
         void finish(Throwable error) {
             for (AsynchronousFileChannel channel :
                     new AsynchronousFileChannel[]{input, output}) {
