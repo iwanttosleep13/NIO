@@ -1,5 +1,10 @@
 import java.nio.file.*;
 import java.io.*;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.channels.AsynchronousFileChannel;
+import static java.nio.file.StandardOpenOption.*;
 
 public class Main {
     static class CopyThread extends Thread {
@@ -57,6 +62,44 @@ public class Main {
         if (t1.done && t2.done && Files.mismatch(first, s1) == -1 && Files.mismatch(second, s2) == -1
                 && Files.mismatch(first, a1) == -1 && Files.mismatch(second, a2) == -1) {
             System.out.println("все четыре копии побайтно совпадают");
+        }
+    }
+}
+
+class NioFileCopier {
+    static void check(Path from, Path to) throws IOException {
+        if (Files.exists(to) && Files.isSameFile(from, to)) {
+            throw new IOException("один и тот же файл");
+        }
+    }
+
+    static void copySync(Path from, Path to) throws IOException {
+        check(from, to);
+        try (FileChannel in = FileChannel.open(from, READ);
+             FileChannel out = FileChannel.open(to, WRITE, CREATE, TRUNCATE_EXISTING)) {
+            ByteBuffer buffer = ByteBuffer.allocate(8192);
+            while (in.read(buffer) != -1) {
+                buffer.flip();
+                while (buffer.hasRemaining()) out.write(buffer);
+                buffer.clear();
+            }
+        }
+    }
+
+    static void copyAsync(Path from, Path to) throws Exception {
+        check(from, to);
+        try (AsynchronousFileChannel in = AsynchronousFileChannel.open(from, READ);
+             AsynchronousFileChannel out = AsynchronousFileChannel.open(to, WRITE, CREATE, TRUNCATE_EXISTING)) {
+            ByteBuffer buffer = ByteBuffer.allocate(8192);
+            long pos = 0;
+            // get ждёт окончания отдельной операции
+            while (in.read(buffer, pos).get() != -1) {
+                buffer.flip();
+                while (buffer.hasRemaining()) {
+                    pos += out.write(buffer, pos).get();
+                }
+                buffer.clear();
+            }
         }
     }
 }
